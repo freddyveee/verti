@@ -976,7 +976,65 @@ function effectiveBadge(id) {
   return notifCounts[id] || 0;
 }
 
+// ---- Ersatz-Meldung, wenn die App selbst schweigt (Lisa/Freddy, 09.12.2026) ----
+// Stackfield schickt nur dann eigene Meldungen, wenn im Stackfield-Profil
+// „Desktop-Benachrichtigungen" an sind (Server-Einstellung pro Person). Bei
+// Lisa war das aus: die Zahl kam (Verti liest sie aus dem Favicon), aber kein
+// Banner und kein Ton. Deshalb: steigt die ungelesene Zahl einer App und die
+// App meldet sich nicht binnen 4 s selbst, schickt Verti die Meldung. Gilt fuer
+// alle Apps; ab- und leiser schalten ueber „Benachrichtigungen pro App".
+// Gezaehlt wird die ROHE Zahl (ohne „gerade offen"/stumm), sonst gaebe ein
+// App-Wechsel einen falschen Anstieg. Nach jedem Laden 30 s Schonfrist, weil
+// die Apps dann ihren Bestand melden (0 -> 12 ist kein neuer Eingang).
+const letzteRohzahl = {};
+const letzteEigeneMeldung = {};
+const schonfristBis = {};
+const ersatzTimer = {};
+function rohzahl(id) {
+  return Math.max(titleCounts[id] || 0, pageCounts[id] || 0, domCounts[id] || 0, notifCounts[id] || 0);
+}
+function appSichtbarOffen(id) {
+  return id === activeId && win && !win.isDestroyed() && win.isVisible() && !win.isMinimized() && win.isFocused();
+}
+function pruefeAnstieg(id) {
+  const neu = rohzahl(id);
+  const alt = letzteRohzahl[id] || 0;
+  letzteRohzahl[id] = neu;
+  if (neu <= alt) return;
+  if (Date.now() < (schonfristBis[id] || 0) || isMuted(id) || appSichtbarOffen(id)) return;
+  const seit = Date.now();
+  clearTimeout(ersatzTimer[id]);
+  ersatzTimer[id] = setTimeout(() => {
+    delete ersatzTimer[id];
+    if ((letzteEigeneMeldung[id] || 0) >= seit - 5000) return; // App hat selbst gemeldet
+    if (isMuted(id) || appSichtbarOffen(id) || rohzahl(id) <= alt) return;
+    ersatzMeldung(id, rohzahl(id));
+  }, 4000);
+}
+async function ersatzMeldung(id, zahl) {
+  if (!Notification.isSupported()) return;
+  const appDef = state && state.apps.find((a) => a.id === id);
+  if (!appDef) return;
+  const opts = {
+    title: appDef.name,
+    body: zahl === 1 ? '1 ungelesene Nachricht' : zahl + ' ungelesene Nachrichten',
+    silent: istStill(id),
+  };
+  const icon = await appLogo(appDef);
+  if (icon) opts.icon = icon;
+  if (!app.isPackaged) console.log('[ersatzmeldung]', id, zahl, 'silent=' + opts.silent);
+  const n = new Notification(opts);
+  const schluessel = 'ersatz:' + id;
+  const vorher = offeneMeldungen.get(schluessel);
+  if (vorher) { try { vorher.close(); } catch (err) {} } // nur eine je App, die neueste
+  offeneMeldungen.set(schluessel, n);
+  n.on('click', () => appVorne(id));
+  n.on('close', () => { if (offeneMeldungen.get(schluessel) === n) offeneMeldungen.delete(schluessel); });
+  n.show();
+}
+
 function recomputeBadge(id) {
+  pruefeAnstieg(id);
   const count = effectiveBadge(id);
   if ((badges[id] || 0) === count) return;
   if (count) badges[id] = count;
@@ -1053,6 +1111,7 @@ function appIdOf(sender) {
 // ihre Ungelesen-Zahl (Favico.js), Nutzer hat eine Meldung angeklickt
 ipcMain.on('verti-app-notify', (e) => {
   const id = appIdOf(e.sender);
+  if (id) letzteEigeneMeldung[id] = Date.now();
   if (id) addNotif(id);
 });
 ipcMain.on('verti-app-domcount', (e, count) => {
@@ -1103,6 +1162,7 @@ ipcMain.on('verti-app-shownote', async (e, d) => {
   const sender = e.sender;
   const id = appIdOf(sender);
   const appDef = id && state ? state.apps.find((a) => a.id === id) : null;
+  if (id) letzteEigeneMeldung[id] = Date.now();
   const icon = await appLogo(appDef);
   const opts = { title: String(d.title || appDef?.name || 'Verti').slice(0, 200), body: String(d.body || '').slice(0, 1000), silent: !!d.silent || istStill(id) };
   if (appDef) opts.subtitle = appDef.name;
@@ -1608,6 +1668,12 @@ function createView(appDef) {
     setAudio(appDef.id, on && !view.webContents.isAudioMuted()); // abgeschalteter Ton zeigt keinen Lautsprecher
   });
   view.webContents.on('did-finish-load', () => applyZoom(appDef.id));
+  // Schonfrist fuer Ersatz-Meldungen: nach dem Laden meldet die App ihren Bestand
+  // nur echtes Neuladen der Hauptseite, nicht iframes oder Seitenwechsel in der App
+  view.webContents.on('did-start-navigation', (e) => {
+    if (e && e.isMainFrame && !e.isSameDocument) schonfristBis[appDef.id] = Date.now() + 30000;
+  });
+  schonfristBis[appDef.id] = Date.now() + 30000;
   // Selbstheilung: stuerzt der Renderer ab oder scheitert das Laden, blieb die
   // App bisher einfach weiss stehen, bis jemand es selbst merkte (Verti hatte
   // gar keine Behandlung dafuer). Jetzt einmal automatisch neu laden, mit

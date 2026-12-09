@@ -51,6 +51,8 @@ Sortiert nach Verkaufswert (06.10.2026, mit Freddy abgestimmt: Verti verkauft di
 
 ## Umgesetzt, noch nicht veröffentlicht
 
+- **Mitteilung mit Ton für alle Apps, auch wenn die App selbst schweigt (Lisa/Freddy, 09.12.2026).** Lisa bekam bei Stackfield die Zahl, aber weder Mitteilung noch Ton. Stackfield schickt eigene Mitteilungen nur, wenn im Stackfield-Profil „Desktop-Benachrichtigungen“ an sind (pro Person). Jetzt gilt: Steigt die ungelesene Zahl einer App und die App meldet sich nicht binnen 4 s selbst, schickt Verti eine Mitteilung „Stackfield – 3 ungelesene Nachrichten“ mit Ton und App-Logo, Klick springt zur App. Nicht beim Start/Neuladen (30 s Schonfrist), nicht wenn die App gerade offen vor einem liegt, nicht doppelt bei Apps, die selbst melden. Abschaltbar über „Benachrichtigungen pro App“ (Meldung/Ton). In Verti mit drei Test-Apps geprüft; mit echtem Stackfield noch ungeprüft (09.12.2026)
+
 ## Blockiert
 
 - (nichts)
