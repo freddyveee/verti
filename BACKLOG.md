@@ -51,6 +51,8 @@ Sortiert nach Verkaufswert (06.10.2026, mit Freddy abgestimmt: Verti verkauft di
 
 ## Umgesetzt, noch nicht veröffentlicht
 
+- Verbindungs-Wächter: reißt die Live-Verbindung einer App ab (z. B. Stackfield bei Lisa: keine Zahl, keine Mitteilung), lädt Verti sie nach 3 Min im Hintergrund selbst neu; Verbindungen und stündlicher Lagebericht stehen im Mitteilungs-Protokoll (09.12.2026)
+
 ## Blockiert
 
 - (nichts)

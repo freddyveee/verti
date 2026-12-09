@@ -85,6 +85,32 @@ const bridge = `(() => {
     if (el && el.hasAttribute('data-verti-muted')) return el.getAttribute('data-verti-muted') === '1';
     return !!window.__vertiMutedInit;
   };
+  // 0. Live-Verbindungen beobachten (09.12.2026, Lisas Stackfield): Chat-Apps
+  //    bekommen neue Nachrichten ueber WebSockets. Reisst die Verbindung ab,
+  //    kommt in Verti nichts mehr an (keine Zahl, keine Meldung), bis jemand
+  //    neu laedt. main.js zaehlt offene Verbindungen, schreibt Auf/Zu ins
+  //    Mitteilungs-Protokoll (nur Rechnername, keine Inhalte) und laedt die
+  //    App neu, wenn sie zu lange ohne Verbindung ist.
+  try {
+    const WS = window.WebSocket;
+    if (WS && window === window.top) {
+      const W = function (url, prot) {
+        const ws = prot === undefined ? new WS(url) : new WS(url, prot);
+        let host = '?';
+        try { host = new URL(String(url), location.href).host; } catch (e) {}
+        // Seite zaehlt selbst und schickt den Stand mit ihrer Ladezeit, damit
+        // main.js spaete "zu"-Meldungen einer alten Seite verwerfen kann
+        const melde = (t) => signal('ws', JSON.stringify({ t: t, n: W.offen, seite: performance.timeOrigin }));
+        ws.addEventListener('open', () => { W.offen++; melde('auf ' + host); });
+        ws.addEventListener('close', (ev) => { W.offen = Math.max(0, W.offen - 1); melde('zu ' + host + ' ' + (ev && ev.code)); });
+        return ws;
+      };
+      W.offen = 0;
+      W.prototype = WS.prototype;
+      for (const k of ['CONNECTING', 'OPEN', 'CLOSING', 'CLOSED']) W[k] = WS[k];
+      window.WebSocket = W;
+    }
+  } catch (e) {}
   // 1. window.Notification
   //    Seit 02.11.2026 zeigt NICHT mehr die Seite die Meldung an, sondern
   //    main.js (Freddys Wunsch: man soll auf einen Blick sehen, aus welchem
@@ -357,6 +383,9 @@ ipcRenderer.on('verti-note-click', (e, id) => {
   } catch (err) {}
 });
 document.addEventListener('verti-badge', () => ipcRenderer.send('verti-app-badge', readValue('badge')));
+document.addEventListener('verti-ws', () => {
+  try { ipcRenderer.send('verti-app-ws', document.documentElement.getAttribute('data-verti-ws')); } catch (e) {}
+});
 document.addEventListener('verti-domcount', () => ipcRenderer.send('verti-app-domcount', readValue('domcount')));
 // Stumm-Status live aus main.js (Einstellungen umgeschaltet)
 ipcRenderer.on('verti-muted', (e, on) => {

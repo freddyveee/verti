@@ -1166,6 +1166,50 @@ ipcMain.on('verti-app-notify', (e) => {
   if (id) protokoll(id, 'App meldet neue Mitteilung');
   if (id) addNotif(id);
 });
+// ---- Live-Verbindung der Apps (09.12.2026, Lisas Stackfield) ----
+// view-preload.js meldet jede WebSocket auf/zu. Ist eine App, die schon einmal
+// verbunden war, 3 Minuten ohne offene Verbindung (und gerade nicht vorn),
+// wird sie neu geladen: sonst kommen still keine Nachrichten mehr an.
+const wsOffen = {};
+const wsWarVerbunden = {};
+const wsLosSeit = {};
+const wsSeite = {};
+ipcMain.on('verti-app-ws', (e, roh) => {
+  const id = appIdOf(e.sender);
+  let d; try { d = JSON.parse(roh); } catch (err) { return; }
+  if (!id || !d || typeof d.t !== 'string') return;
+  if (wsSeite[id] && d.seite < wsSeite[id]) return; // Nachzuegler einer alten Seite
+  wsSeite[id] = d.seite;
+  wsOffen[id] = Math.max(0, Number(d.n) || 0);
+  if (wsOffen[id]) wsWarVerbunden[id] = true;
+  wsLosSeit[id] = wsOffen[id] ? 0 : Date.now();
+  protokoll(id, 'Verbindung ' + d.t.slice(0, 80) + ' (offen: ' + wsOffen[id] + ')');
+});
+function verbindungsWaechter() {
+  const jetzt = Date.now();
+  for (const id of Object.keys(views)) {
+    const wc = views[id] && views[id].webContents;
+    if (!wc || wc.isDestroyed() || !wsWarVerbunden[id] || wsOffen[id]) continue;
+    if (!wsLosSeit[id] || jetzt - wsLosSeit[id] < 3 * 60000) continue;
+    if (appSichtbarOffen(id)) continue;
+    protokoll(id, 'seit 3 Min ohne Live-Verbindung, lade neu');
+    wsLosSeit[id] = jetzt; // naechster Versuch fruehestens in 3 Min
+    wsWarVerbunden[id] = false;
+    try { wc.reload(); } catch (err) {}
+  }
+}
+// Stuendlicher Lagebericht ins Protokoll, damit es auch ohne Test etwas sagt
+function lagebericht() {
+  const teile = Object.keys(views).map((id) => id + ' ' + rohzahl(id) + (wsWarVerbunden[id] || wsOffen[id] ? '/ws' + (wsOffen[id] || 0) : ''));
+  protokoll(null, 'Lage: ' + teile.join(', '));
+}
+app.whenReady().then(() => {
+  setInterval(verbindungsWaechter, 30000);
+  setInterval(lagebericht, 60 * 60000);
+  setTimeout(lagebericht, 2 * 60000);
+});
+// Neu geladene Seite: Zaehler zuruecksetzen (alte Sockets melden kein "zu" mehr)
+function wsZuruecksetzen(id) { wsOffen[id] = 0; wsLosSeit[id] = 0; }
 ipcMain.on('verti-app-domcount', (e, count) => {
   const id = appIdOf(e.sender);
   if (!id) return;
@@ -1768,7 +1812,7 @@ function createView(appDef) {
   // Schonfrist fuer Ersatz-Meldungen: nach dem Laden meldet die App ihren Bestand
   // nur echtes Neuladen der Hauptseite, nicht iframes oder Seitenwechsel in der App
   view.webContents.on('did-start-navigation', (e) => {
-    if (e && e.isMainFrame && !e.isSameDocument) schonfristBis[appDef.id] = Date.now() + 30000;
+    if (e && e.isMainFrame && !e.isSameDocument) { schonfristBis[appDef.id] = Date.now() + 30000; wsZuruecksetzen(appDef.id); }
   });
   schonfristBis[appDef.id] = Date.now() + 30000;
   // Selbstheilung: stuerzt der Renderer ab oder scheitert das Laden, blieb die
@@ -1780,6 +1824,7 @@ function createView(appDef) {
   const heile = (grund) => {
     if (heiltGerade) return;
     heiltGerade = true;
+    protokoll(appDef.id, 'Absturz/Ladefehler (' + grund + '), lade neu');
     setTimeout(() => {
       try {
         if (!view.webContents.isDestroyed()) view.webContents.reload();

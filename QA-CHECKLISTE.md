@@ -87,6 +87,7 @@ ausgeliefert wird.
 - [ ] **Logins bleiben:** App schließen und neu öffnen → man ist überall noch eingeloggt (Partition `persist:apps`)
 - [ ] **Canva-Projekt öffnen:** auf der Canva-Startseite ein bestehendes Projekt und „Design erstellen“ öffnen → bleibt in der Canva-Ansicht, kein eigenes Fenster
 - [ ] **Stackfield ohne eigene Desktop-Benachrichtigungen:** im Stackfield-Profil Desktop-Benachrichtigungen aus, Verti im Hintergrund, Nachricht von jemand anderem schicken lassen → Zahl UND Mitteilung „Stackfield – … ungelesene Nachricht“ mit Ton; beim Neustart von Verti keine Mitteilungsflut
+- [ ] **Verbindungs-Wächter:** Verti 5 Min laufen lassen, Menü Verti → Mitteilungs-Protokoll zeigen → Zeilen „Verbindung auf …“ für WhatsApp/Stackfield und eine „Lage:“-Zeile vorhanden
 - [ ] **Ton pro App:** in den Einstellungen bei WhatsApp „Ton“ ausschalten, „Meldung“ an lassen → neue Nachricht zeigt Meldung und Zahl, aber kein Ton (weder Mitteilung noch aus der App); Ton wieder an → Ton kommt zurück
 - [ ] **Meet in Chrome:** im Google Kalender bei einem Termin „Mit Google Meet teilnehmen“ klicken → Anruf öffnet in Google Chrome, Kalender in Verti bleibt stehen
 - [ ] **Drive-Dokument öffnen:** in Google Drive ein Google-Doc und ein Sheet doppelklicken → öffnet in Verti (Docs-App falls installiert, sonst Drive-Ansicht), Chrome geht nicht auf
