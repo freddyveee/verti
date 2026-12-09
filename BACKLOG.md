@@ -51,8 +51,6 @@ Sortiert nach Verkaufswert (06.10.2026, mit Freddy abgestimmt: Verti verkauft di
 
 ## Umgesetzt, noch nicht veröffentlicht
 
-- **Mitteilung mit Ton für alle Apps, auch wenn die App selbst schweigt (Lisa/Freddy, 09.12.2026).** Lisa bekam bei Stackfield die Zahl, aber weder Mitteilung noch Ton. Stackfield schickt eigene Mitteilungen nur, wenn im Stackfield-Profil „Desktop-Benachrichtigungen“ an sind (pro Person). Jetzt gilt: Steigt die ungelesene Zahl einer App und die App meldet sich nicht binnen 4 s selbst, schickt Verti eine Mitteilung „Stackfield – 3 ungelesene Nachrichten“ mit Ton und App-Logo, Klick springt zur App. Nicht beim Start/Neuladen (30 s Schonfrist), nicht wenn die App gerade offen vor einem liegt, nicht doppelt bei Apps, die selbst melden. Abschaltbar über „Benachrichtigungen pro App“ (Meldung/Ton). In Verti mit drei Test-Apps geprüft; mit echtem Stackfield noch ungeprüft (09.12.2026)
-
 ## Blockiert
 
 - (nichts)
@@ -69,7 +67,9 @@ Sortiert nach Verkaufswert (06.10.2026, mit Freddy abgestimmt: Verti verkauft di
 
 ## Veröffentlicht
 
-### 1.1.27 (18.11.2026)
+### 1.1.28 (09.12.2026)
+
+- **Mitteilung mit Ton für alle Apps, auch wenn die App selbst schweigt (Lisa/Freddy, 09.12.2026).** Lisa bekam bei Stackfield die Zahl, aber weder Mitteilung noch Ton. Stackfield schickt eigene Mitteilungen nur, wenn im Stackfield-Profil „Desktop-Benachrichtigungen“ an sind (pro Person). Jetzt gilt: Steigt die ungelesene Zahl einer App und die App meldet sich nicht binnen 4 s selbst, schickt Verti eine Mitteilung „Stackfield – 3 ungelesene Nachrichten“ mit Ton und App-Logo, Klick springt zur App. Nicht beim Start/Neuladen (30 s Schonfrist), nicht wenn die App gerade offen vor einem liegt, nicht doppelt bei Apps, die selbst melden. Abschaltbar über „Benachrichtigungen pro App“ (Meldung/Ton). In Verti mit drei Test-Apps geprüft; mit echtem Stackfield noch ungeprüft (09.12.2026)
 
 - **Ton-Schalter pro App für Mitteilungen (Freddy, 18.11.2026, drittes Mal Ton-Ärger).** Ursache gefunden: Freddy hatte bei WhatsApp den Ton-Schalter unter „Downloads pro App“ ausgeschaltet, der gilt nur für Downloads. Für Mitteilungen gab es nur „ganz aus“. Jetzt hat „Benachrichtigungen pro App“ zwei Schalter: Meldung (aus = ganz stumm, keine Zahl) und Ton (aus = Meldung und Zahl bleiben, aber lautlos, und die App selbst gibt keinen Ton aus, außer nach eigenem Klick wie bei Sprachnachrichten). Wer beim Download-Ton schon „aus“ hatte, bekommt das einmalig auch für Mitteilungen übernommen. Tippen gibt den Ton nicht mehr frei, nur noch Klicks. In Verti mit Test-App geprüft (lautlose Meldung, stumme App, Schalter wieder an = Ton zurück, Bildschirmfoto) (18.11.2026)
 
