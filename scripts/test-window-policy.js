@@ -124,6 +124,28 @@ test('Drive: fremde Seite geht weiter in den Browser', () => {
   assert.deepStrictEqual(geoeffnet.extern, ['https://www.google.com/url?q=https://example.com']);
 });
 
+// Google Meet immer in Chrome (09.12.2026) - auch wenn Meet als App installiert ist
+test('Meet-Link aus dem Kalender geht nach Chrome', () => {
+  const chrome = [];
+  const policy = makeWindowOpenPolicy({
+    isAuthUrl: () => false,
+    isInstalledAppUrl: () => true,
+    isOwnAppUrl: () => true,
+    zielApp: () => ({ id: 'meet' }),
+    inAppLaden: () => { throw new Error('darf nicht in Verti laden'); },
+    immerInChrome: (u) => host(u) === 'meet.google.com',
+    inChromeOeffnen: (u) => chrome.push(u),
+    popupWindowOptions: (w, h) => ({ width: w, height: h }),
+    browserOpenExternal: () => { throw new Error('nicht Standardbrowser'); },
+    log: null,
+  });
+  const opener = { getURL: () => 'https://calendar.google.com/', loadURL: () => { throw new Error('darf Ansicht nicht laden'); } };
+  for (const disposition of ['foreground-tab', 'new-window']) {
+    assert.strictEqual(policy(opener)({ url: 'https://meet.google.com/abc-defg-hij', disposition }).action, 'deny');
+  }
+  assert.deepStrictEqual(chrome, ['https://meet.google.com/abc-defg-hij', 'https://meet.google.com/abc-defg-hij']);
+});
+
 for (const [name, details, aktion, breite, wohin] of FAELLE) {
   test(name, () => {
     const { entscheide, geoeffnet } = baueRegel();

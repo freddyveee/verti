@@ -607,6 +607,8 @@ const windowOpenPolicy = makeWindowOpenPolicy({
     return !!appDef && sameSite(u, appDef.url);
   },
   zielApp: (u, wc) => zielApp(u, wc),
+  immerInChrome: (u) => istMeetAnruf(u),
+  inChromeOeffnen: (u) => inChromeOeffnen(u),
   inAppLaden: (id, u) => inAppLaden(id, u),
   popupWindowOptions,
   browserOpenExternal: (u) => browserOpenExternal(u),
@@ -681,6 +683,11 @@ function leeresFensterZurueckholen(child, details, openerWc, appDef) {
     if (!url || url === 'about:blank' || !e.isMainFrame) return;
     wc.removeListener('did-start-navigation', pruefe);
     if (openerWc.isDestroyed()) return;
+    if (istMeetAnruf(url)) {
+      setImmediate(() => { try { if (!child.isDestroyed()) child.destroy(); } catch (err) {} });
+      inChromeOeffnen(url);
+      return;
+    }
     const ziel = zielApp(url, openerWc);
     if (!ziel) return;
     if (!app.isPackaged) console.log('[fenster] leeres Fenster zurueck in die App:', url.slice(0, 90));
@@ -1419,6 +1426,40 @@ async function browserSuggest(text) {
 // Browser (aktives Icon springt hoch, neuer Tab). Einstellung 'system' öffnet
 // stattdessen im Standard-Browser (Chrome/Safari …). Die Umschaltung kommt
 // später in die Einstellungsseite.
+// ---- Google Meet immer in Chrome (Freddys Wunsch 09.12.2026) ----
+// Gilt fuer Links aus allen Apps (Kalender „Mit Google Meet teilnehmen",
+// Stackfield, WhatsApp …). Nur die Meet-App in Verti selbst darf Meet laden,
+// sonst koennte sie gar nicht starten.
+function istMeetAnruf(url) {
+  let u;
+  try { u = new URL(url); } catch { return false; }
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') return false;
+  if (u.host === 'meet.google.com') return true;
+  return u.host === 'g.co' && /^\/meet(\/|$)/i.test(u.pathname); // Kurzlinks g.co/meet/…
+}
+// Ausdruecklich Google Chrome, nicht der Standardbrowser. Fehlt Chrome,
+// geht der Link wie bisher an den Standardbrowser.
+function inChromeOeffnen(url) {
+  if (!/^https?:\/\//i.test(String(url || ''))) return;
+  const ersatz = () => openExternally(url);
+  const { execFile } = require('child_process');
+  if (isMac) {
+    execFile('/usr/bin/open', ['-a', 'Google Chrome', url], (err) => { if (err) ersatz(); });
+    return;
+  }
+  if (process.platform === 'win32') {
+    const kandidaten = [process.env.PROGRAMFILES, process.env['PROGRAMFILES(X86)'], process.env.LOCALAPPDATA]
+      .filter(Boolean).map((d) => path.join(d, 'Google', 'Chrome', 'Application', 'chrome.exe'));
+    const exe = kandidaten.find((p) => { try { return fs.existsSync(p); } catch { return false; } });
+    if (exe) { execFile(exe, [url], (err) => { if (err) ersatz(); }); return; }
+  }
+  ersatz();
+}
+function istMeetApp(id) {
+  const a = id && state && state.apps.find((x) => x.id === id);
+  return !!a && istMeetAnruf(a.url);
+}
+
 function browserOpenExternal(url) {
   if (!url) return;
   if (!BROWSER_AKTIV) { openExternally(url); return; }
@@ -1655,6 +1696,15 @@ function createView(appDef) {
   // blockieren (sonst hängt u. a. das Update-quitAndInstall) → immer zulassen
   view.webContents.on('will-prevent-unload', (e) => e.preventDefault());
   view.webContents.setWindowOpenHandler(windowOpenPolicy(view.webContents));
+  // Normaler Link (ohne neues Fenster) auf einen Meet-Anruf: nicht in der App
+  // laden, sondern in Chrome. Die Meet-App selbst ist ausgenommen.
+  view.webContents.on('will-navigate', (e, u) => {
+    const url = (e && e.url) || u;
+    if (!istMeetApp(appDef.id) && istMeetAnruf(url)) {
+      e.preventDefault();
+      inChromeOeffnen(url);
+    }
+  });
   view.webContents.on('did-create-window', (child, details) => {
     child.__vertiAppId = appDef.id; // App-Kennung fuer Download-Einstellungen
     adoptChildWindow(child);

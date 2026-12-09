@@ -46,17 +46,24 @@ function istVorschau(url) {
   return /^(blob:|data:)/i.test(String(url || ''));
 }
 
-// deps: { isAuthUrl, isInstalledAppUrl, isOwnAppUrl, zielApp, inAppLaden, popupWindowOptions, browserOpenExternal, log }
+// deps: { isAuthUrl, isInstalledAppUrl, isOwnAppUrl, zielApp, inAppLaden, immerInChrome, inChromeOeffnen, popupWindowOptions, browserOpenExternal, log }
 // Gemeinsame Regel fuer App-Views UND deren Popups: Auth bleibt in der App,
 // App-Popouts bleiben in der App, alles andere geht in den Browser.
 function makeWindowOpenPolicy(deps) {
-  const { isAuthUrl, isInstalledAppUrl, isOwnAppUrl, zielApp, inAppLaden, popupWindowOptions, browserOpenExternal, log } = deps;
+  const { isAuthUrl, isInstalledAppUrl, isOwnAppUrl, zielApp, inAppLaden, immerInChrome, inChromeOeffnen, popupWindowOptions, browserOpenExternal, log } = deps;
   return function windowOpenPolicy(openerContents) {
     return (details) => {
       const { url, disposition } = details;
       if (log) {
         log('[fenster]', disposition, 'features=' + JSON.stringify(details.features || ''),
           'post=' + !!details.postBody, String(url).slice(0, 90));
+      }
+      // Google-Meet-Anrufe immer in Chrome (Freddys Wunsch 09.12.2026): dort
+      // laufen Kamera, Bildschirmfreigabe und Hintergruende am zuverlaessigsten.
+      // Steht VOR allem anderen, auch vor „gleiche App"/„installierte App".
+      if (immerInChrome && immerInChrome(url)) {
+        (inChromeOeffnen || browserOpenExternal)(url);
+        return { action: 'deny' };
       }
       if (isAuthUrl(url)) {
         // Skript-Popups melden sich beim Opener zurueck und schliessen sich
