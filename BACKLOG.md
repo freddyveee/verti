@@ -51,6 +51,8 @@ Sortiert nach Verkaufswert (06.10.2026, mit Freddy abgestimmt: Verti verkauft di
 
 ## Umgesetzt, noch nicht veröffentlicht
 
+- **Mitteilungs-Protokoll und Test-Mitteilung (09.12.2026, wegen Lisa).** Bei Lisa kommen trotz erlaubter Mac-Mitteilungen (Banner, Ton an, Screenshot geprüft) keine Stackfield-Mitteilungen. Statt zu raten schreibt Verti jetzt mit, was mit jeder Zahl und jeder Mitteilung passiert: Zahl gestiegen, warum keine Meldung (Schonfrist, stumm, App offen, App hat selbst gemeldet), Meldung abgeschickt, von macOS angezeigt oder ABGELEHNT. Menü Verti → „Test-Mitteilung senden“ und „Mitteilungs-Protokoll zeigen“ (öffnet die Datei im Finder zum Weiterschicken). In Verti geprüft (09.12.2026)
+
 - **Google Meet immer in Chrome (Freddys Wunsch 09.12.2026).** Ein Klick auf einen Meet-Link in einer beliebigen App (Kalender „Mit Google Meet teilnehmen“, Stackfield, WhatsApp …) öffnet den Anruf ausdrücklich in Google Chrome, nicht in Verti und nicht im Standardbrowser. Gilt für neue Tabs, Popups, leere Fenster und normale Links, auch g.co/meet-Kurzlinks. Die Meet-App in Verti selbst bleibt nutzbar. Ohne Chrome geht der Link an den Standardbrowser. In Verti geprüft (alle drei Klick-Arten → Chrome, Kalender bleibt stehen) (09.12.2026)
 
 ## Blockiert

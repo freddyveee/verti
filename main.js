@@ -993,6 +993,28 @@ function effectiveBadge(id) {
 // Gezaehlt wird die ROHE Zahl (ohne „gerade offen"/stumm), sonst gaebe ein
 // App-Wechsel einen falschen Anstieg. Nach jedem Laden 30 s Schonfrist, weil
 // die Apps dann ihren Bestand melden (0 -> 12 ist kein neuer Eingang).
+// Mitteilungs-Protokoll (09.12.2026): Bei Lisa kam trotz erlaubter
+// Mac-Mitteilungen nichts an. Damit man nicht raten muss, schreibt Verti jede
+// Entscheidung mit (Zahl gestiegen, warum keine Meldung, Meldung gezeigt oder
+// von macOS abgelehnt). Menue Verti > „Mitteilungs-Protokoll zeigen".
+const protokollZeilen = [];
+let protokollTimer = null;
+const protokollDatei = () => path.join(app.getPath('userData'), 'mitteilungen-protokoll.txt');
+function protokoll(id, text) {
+  const z = new Date().toLocaleString('de-DE') + '  ' + (id || '-') + '  ' + text;
+  protokollZeilen.push(z);
+  if (protokollZeilen.length > 400) protokollZeilen.splice(0, protokollZeilen.length - 400);
+  if (!app.isPackaged) console.log('[protokoll]', z);
+  clearTimeout(protokollTimer);
+  protokollTimer = setTimeout(() => {
+    try { fs.writeFileSync(protokollDatei(), 'Verti ' + app.getVersion() + ' Mitteilungs-Protokoll\n' + protokollZeilen.join('\n') + '\n'); } catch (e) {}
+  }, 1000);
+}
+function meldungBeobachten(n, id, art) {
+  n.on('show', () => protokoll(id, art + ': von macOS angezeigt'));
+  n.on('failed', (e, err) => protokoll(id, art + ': von macOS ABGELEHNT ' + String(err || '')));
+}
+
 const letzteRohzahl = {};
 const letzteEigeneMeldung = {};
 const schonfristBis = {};
@@ -1007,17 +1029,37 @@ function pruefeAnstieg(id) {
   const neu = rohzahl(id);
   const alt = letzteRohzahl[id] || 0;
   letzteRohzahl[id] = neu;
+  if (neu < alt) protokoll(id, 'Zahl ' + alt + ' -> ' + neu + ' (gelesen)');
   if (neu <= alt) return;
-  if (Date.now() < (schonfristBis[id] || 0) || isMuted(id) || appSichtbarOffen(id)) return;
+  const warum = Date.now() < (schonfristBis[id] || 0) ? 'Schonfrist nach dem Laden'
+    : isMuted(id) ? 'App stumm' : appSichtbarOffen(id) ? 'App gerade offen vor einem' : '';
+  protokoll(id, 'Zahl ' + alt + ' -> ' + neu + (warum ? ', keine Meldung: ' + warum : ', warte 4 s auf eigene Meldung der App'));
+  if (warum) return;
   const seit = Date.now();
   clearTimeout(ersatzTimer[id]);
   ersatzTimer[id] = setTimeout(() => {
     delete ersatzTimer[id];
-    if ((letzteEigeneMeldung[id] || 0) >= seit - 5000) return; // App hat selbst gemeldet
-    if (isMuted(id) || appSichtbarOffen(id) || rohzahl(id) <= alt) return;
+    if ((letzteEigeneMeldung[id] || 0) >= seit - 5000) { protokoll(id, 'App hat selbst gemeldet, keine Ersatz-Meldung'); return; }
+    if (isMuted(id) || appSichtbarOffen(id) || rohzahl(id) <= alt) { protokoll(id, 'inzwischen gelesen/offen, keine Ersatz-Meldung'); return; }
     ersatzMeldung(id, rohzahl(id));
   }, 4000);
 }
+// Test aus dem Menue: kommt die hier nicht mit Ton, liegt es an macOS/Fokus,
+// nicht an der App
+function testMitteilung() {
+  if (!Notification.isSupported()) { protokoll(null, 'Test: Mitteilungen werden nicht unterstuetzt'); return; }
+  const n = new Notification({ title: 'Verti Test-Mitteilung', body: 'Wenn du das siehst und hörst, funktionieren Mitteilungen.', silent: false });
+  protokoll(null, 'Test-Mitteilung abgeschickt');
+  meldungBeobachten(n, null, 'Test-Mitteilung');
+  n.show();
+}
+function protokollZeigen() {
+  protokoll(null, 'Protokoll geoeffnet');
+  clearTimeout(protokollTimer);
+  try { fs.writeFileSync(protokollDatei(), 'Verti ' + app.getVersion() + ' Mitteilungs-Protokoll\n' + protokollZeilen.join('\n') + '\n'); } catch (e) {}
+  shell.showItemInFolder(protokollDatei());
+}
+
 async function ersatzMeldung(id, zahl) {
   if (!Notification.isSupported()) return;
   const appDef = state && state.apps.find((a) => a.id === id);
@@ -1031,6 +1073,8 @@ async function ersatzMeldung(id, zahl) {
   if (icon) opts.icon = icon;
   if (!app.isPackaged) console.log('[ersatzmeldung]', id, zahl, 'silent=' + opts.silent);
   const n = new Notification(opts);
+  protokoll(id, 'Ersatz-Meldung abgeschickt, Ton ' + (opts.silent ? 'aus' : 'an'));
+  meldungBeobachten(n, id, 'Ersatz-Meldung');
   const schluessel = 'ersatz:' + id;
   const vorher = offeneMeldungen.get(schluessel);
   if (vorher) { try { vorher.close(); } catch (err) {} } // nur eine je App, die neueste
@@ -1119,6 +1163,7 @@ function appIdOf(sender) {
 ipcMain.on('verti-app-notify', (e) => {
   const id = appIdOf(e.sender);
   if (id) letzteEigeneMeldung[id] = Date.now();
+  if (id) protokoll(id, 'App meldet neue Mitteilung');
   if (id) addNotif(id);
 });
 ipcMain.on('verti-app-domcount', (e, count) => {
@@ -1176,6 +1221,8 @@ ipcMain.on('verti-app-shownote', async (e, d) => {
   if (!app.isPackaged) console.log('[meldung]', id, 'silent=' + opts.silent);
   if (icon) opts.icon = icon;
   const n = new Notification(opts);
+  protokoll(id, 'eigene Meldung der App abgeschickt, Ton ' + (opts.silent ? 'aus' : 'an'));
+  meldungBeobachten(n, id, 'eigene Meldung');
   const schluessel = sender.id + ':' + d.id;
   if (d.tag) { // gleicher tag ersetzt die vorige Meldung, wie im Browser
     const alt = offeneMeldungen.get(sender.id + '#' + d.tag);
@@ -2549,6 +2596,8 @@ function buildMenu() {
       submenu: [
         { role: 'about' },
         { label: 'Nach Updates suchen…', click: () => checkForUpdatesManually() },
+        { label: 'Test-Mitteilung senden', click: () => testMitteilung() },
+        { label: 'Mitteilungs-Protokoll zeigen', click: () => protokollZeigen() },
         { type: 'separator' },
         { role: 'hide' }, { role: 'hideOthers' }, { role: 'unhide' },
         { type: 'separator' },
